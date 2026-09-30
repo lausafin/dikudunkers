@@ -9,10 +9,6 @@ const inter = Inter({ subsets: ['latin'] });
 export const metadata = {
   title: 'DIKU Dunkers', // Opdateret titel for relevans
   description: 'Bliv medlem af DIKU Dunkers basketballklub.',
-  robots: {
-    index: false,
-    follow: false,
-  },
 };
 
 
