@@ -12,10 +12,12 @@ Dette er en Next.js-applikation bygget til at håndtere medlemskabstilmeldinger 
 -   **Caching**: [Redis](https://redis.io/) (til hurtig status-opdatering på redirect-sider)
 -   **Hosting & CI/CD**: [Vercel](https://vercel.com/)
 -   **Automatisering**: [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs)
+-   **Email**: [Resend](https://resend.com/) + React Email
 
 ## Nøglefunktioner
 
 -   **Medlemskabstilmelding**: En simpel brugerflade, hvor potentielle medlemmer kan vælge mellem forskellige typer medlemskaber.
+-   **Velkomstmail**: Ved aktiveret aftale sendes en branded velkomstmail via Resend (med valgfri tilmelding til træningspåmindelser).
 -   **Sikker Betalingsflow**: Omdirigerer brugeren til Vipps MobilePay for sikker oprettelse af en abonnementsaftale, inklusiv den første betaling.
 -   **Robust Webhook Handler**: Et sikkert endpoint, der modtager real-time statusopdateringer fra Vipps. Den håndterer aktivering af aftaler, fejlslagne betalinger og opsigelser.
 -   **Automatisk Betaling**: Et Vercel Cron Job kører to gange årligt (1. februar og 1. september) for automatisk at opkræve betaling fra alle aktive medlemmer.
@@ -47,6 +49,10 @@ DATABASE_URL="postgres://..."
 # Caching (Upstash eller lignende)
 REDIS_URL="redis://..."
 
+# Email (Resend) — kræver verificeret afsender-domæne i produktion
+RESEND_API_KEY="re_..."
+RESEND_FROM="DIKU Dunkers <velkommen@dit-verificerede-domæne.dk>"
+
 # Vipps MobilePay API Nøgler
 VIPPS_CLIENT_ID="din_client_id"
 VIPPS_CLIENT_SECRET="din_client_secret"
@@ -61,6 +67,13 @@ CRON_SECRET="din_hemmelige_nøgle_fra_vercel"
 BASE_URL="http://localhost:3000"
 ```
 
+Kør også følgende SQL én gang i Neon (træningspåmindelser opt-in):
+
+```sql
+ALTER TABLE members
+  ADD COLUMN IF NOT EXISTS training_email_opt_in boolean NOT NULL DEFAULT false;
+```
+
 ### 4. Kør udviklingsserveren
 
 ```bash
@@ -68,6 +81,8 @@ npm run dev
 ```
 
 Åbn [http://localhost:3000](http://localhost:3000) i din browser.
+
+Forhåndsvis velkomstmailen lokalt: [http://localhost:3000/api/dev/preview-welcome-email](http://localhost:3000/api/dev/preview-welcome-email).
 
 ## Build & Deployment
 

@@ -1,12 +1,25 @@
 // src/lib/vipps-userinfo.ts
 import { Pool } from 'pg';
+import { appBaseUrl, sendWelcomeEmail } from './send-welcome-email';
 import { getVippsAccessToken } from './vipps';
+
+function firstNameFrom(fullName?: string | null): string | undefined {
+  const first = fullName?.trim().split(/\s+/)[0];
+  return first || undefined;
+}
 
 export async function fetchAndSaveMemberData(agreementId: string, pool: Pool) {
   console.log(`[DIAGNOSTIC] Starting fulfillment for agreement: ${agreementId}`);
-  
+
   const client = await pool.connect();
   console.log('[DIAGNOSTIC] Database client connected.');
+
+  let memberId: number | undefined;
+  let shouldSendWelcome = false;
+  let welcomeEmail: string | undefined;
+  let welcomeFirstName: string | undefined;
+  let welcomeMembershipType: string | undefined;
+  let welcomeAccessToken: string | undefined;
 
   try {
     await client.query('BEGIN');
@@ -48,23 +61,28 @@ export async function fetchAndSaveMemberData(agreementId: string, pool: Pool) {
         userInfo.address?.street_address, `${userInfo.address?.postal_code || ''} ${userInfo.address?.region || ''}`.trim(), userInfo.address?.country
       ]
     );
-    const memberId = memberResult.rows[0]?.id;
-    if (!memberId) throw new Error("Failed to get memberId after upsert.");
+    memberId = memberResult.rows[0]?.id;
+    if (!memberId) throw new Error('Failed to get memberId after upsert.');
     console.log(`[DIAGNOSTIC]    ... Member upserted successfully. memberId: ${memberId}`);
-    
-    // REMOVED the old logic that guessed the membership type based on price.
 
-    // THIS IS THE ONLY LOGIC THAT SHOULD BE HERE.
     console.log(`[DIAGNOSTIC] 5. Fetching subscription details from DB for agreementId: ${agreementId}...`);
     const subDetailsResult = await client.query(
-      'SELECT membership_type FROM subscriptions WHERE vipps_agreement_id = $1',
+      'SELECT status, membership_type, access_token FROM subscriptions WHERE vipps_agreement_id = $1',
       [agreementId]
     );
     if (subDetailsResult.rows.length === 0) {
       throw new Error(`Subscription record not found for agreement ${agreementId} during fulfillment.`);
     }
-    console.log(`[DIAGNOSTIC]    ... Fetched membership type from DB: ${subDetailsResult.rows[0].membership_type}`);
-    
+    const subscription = subDetailsResult.rows[0] as {
+      status: string;
+      membership_type: string;
+      access_token: string;
+    };
+    const wasAlreadyActive = subscription.status === 'ACTIVE';
+    console.log(
+      `[DIAGNOSTIC]    ... Fetched membership type from DB: ${subscription.membership_type} (status=${subscription.status})`
+    );
+
     console.log(`[DIAGNOSTIC] 6. Updating 'subscriptions' record for agreementId: ${agreementId}...`);
     await client.query(
       `UPDATE subscriptions 
@@ -80,8 +98,13 @@ export async function fetchAndSaveMemberData(agreementId: string, pool: Pool) {
     await client.query('COMMIT');
     console.log(`[SUCCESS] Transaction committed for agreement ${agreementId}.`);
 
-    return memberId;
-
+    if (!wasAlreadyActive && userInfo.email) {
+      shouldSendWelcome = true;
+      welcomeEmail = userInfo.email;
+      welcomeFirstName = firstNameFrom(userInfo.name);
+      welcomeMembershipType = subscription.membership_type;
+      welcomeAccessToken = subscription.access_token;
+    }
   } catch (error) {
     await client.query('ROLLBACK');
     console.error(`[CRITICAL ERROR] Transaction rolled back for agreement ${agreementId}.`, error);
@@ -90,4 +113,19 @@ export async function fetchAndSaveMemberData(agreementId: string, pool: Pool) {
     client.release();
     console.log('[DIAGNOSTIC] Database client released.');
   }
+
+  if (shouldSendWelcome && welcomeEmail && welcomeAccessToken) {
+    const base = appBaseUrl();
+    await sendWelcomeEmail({
+      to: welcomeEmail,
+      firstName: welcomeFirstName,
+      membershipType: welcomeMembershipType,
+      homeUrl: `${base}/`,
+      logoUrl: `${base}/logo.png`,
+      manageUrl: `${base}/api/auth/magic-login/${welcomeAccessToken}`,
+      remindersOptInUrl: `${base}/api/reminders/opt-in?token=${encodeURIComponent(welcomeAccessToken)}`,
+    });
+  }
+
+  return memberId;
 }

@@ -10,12 +10,15 @@
     "test": "node --experimental-strip-types --test src/lib/*.test.ts"
   },
   "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.1.0",
     "@types/uuid": "^10.0.0",
     "next": "^15.5.7",
     "pg": "^8.16.3",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "redis": "^5.9.0",
+    "resend": "^6.30.0",
     "uuid": "^13.0.0"
   },
   "devDependencies": {
