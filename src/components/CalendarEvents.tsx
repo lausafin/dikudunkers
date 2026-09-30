@@ -7,7 +7,7 @@ export default function CalendarEvents({ events }: { events: CalendarEvent[] }) 
   if (events.length === 0) {
     return (
       <p className="p-12 text-center text-lg font-medium text-gray-600 dark:text-gray-400">
-        Ingen kommende træninger i kalenderen.
+        Ingen kommende begivenheder i kalenderen.
       </p>
     );
   }
@@ -15,17 +15,31 @@ export default function CalendarEvents({ events }: { events: CalendarEvent[] }) 
   return (
     <div>
       <ul className="divide-y divide-gray-200/50 dark:divide-gray-700/50">
-        {events.map((event) => (
-          <li key={event.startsAt} className="px-6 py-5">
-            <p className={`${outfit.className} font-medium capitalize tracking-wide text-gray-900 dark:text-gray-100`}>
-              {event.whenLabel}
-            </p>
-            <p className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">{event.title}</p>
-            {event.location ? (
-              <p className="mt-0.5 truncate text-sm text-gray-500 dark:text-gray-400">{event.location}</p>
-            ) : null}
-          </li>
-        ))}
+        {events.map((event) => {
+          const isMatch = event.kind === 'match';
+          return (
+            <li
+              key={`${event.kind}-${event.startsAt}`}
+              className={`px-6 py-5 ${isMatch ? 'match-lava' : ''}`}
+            >
+              <p className={`${outfit.className} font-medium capitalize tracking-wide text-gray-900 dark:text-gray-100`}>
+                {event.whenLabel}
+              </p>
+              <p
+                className={`mt-0.5 text-sm ${
+                  isMatch
+                    ? 'font-medium text-gray-800 dark:text-gray-200'
+                    : 'text-gray-700 dark:text-gray-300'
+                }`}
+              >
+                {event.title}
+              </p>
+              {event.location ? (
+                <p className="mt-0.5 truncate text-sm text-gray-500 dark:text-gray-400">{event.location}</p>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
       <a
         href={GOOGLE_CALENDAR_PUBLIC_URL}

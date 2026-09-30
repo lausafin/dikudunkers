@@ -101,7 +101,7 @@ export default async function HomePage() {
           />
           <h1 className="text-4xl font-bold dark:text-gray-100 drop-shadow-sm">DIKU Dunkers</h1>
           <p className="mt-4 text-lg text-gray-700 dark:text-gray-300">Vælg dit medlemskab for at komme i gang.</p>
-        </header>
+        </header> 
         
         <div className="flex flex-col md:flex-row justify-center gap-8 mb-24">
           {/* Træning Membership Card */}
@@ -133,7 +133,7 @@ export default async function HomePage() {
           <div className="w-full">
             <h2 className="text-2xl font-bold mb-6 text-center dark:text-gray-100 drop-shadow-sm">Kalender</h2>
             <div className="overflow-hidden border border-white/50 dark:border-white/10 rounded-2xl bg-white/60 dark:bg-gray-900/60 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
-              <NextTrainingStat training={upcomingEvents[0] ?? null} />
+              <NextTrainingStat event={upcomingEvents[0] ?? null} />
               <CalendarEvents events={upcomingEvents} />
             </div>
           </div>

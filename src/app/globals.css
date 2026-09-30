@@ -94,6 +94,89 @@ body {
   animation: welcome-ball-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
 }
 
+@keyframes match-lava-vein {
+  0% {
+    background-position: 50% 0%;
+  }
+  100% {
+    background-position: 50% 200%;
+  }
+}
+
+@keyframes match-lava-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scaleX(0.92);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scaleX(1.08);
+  }
+}
+
+.match-lava {
+  position: relative;
+  overflow: hidden;
+}
+
+.match-lava::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    #fb923c 0%,
+    #ef4444 22%,
+    #fbbf24 45%,
+    #f97316 68%,
+    #dc2626 85%,
+    #fb923c 100%
+  );
+  background-size: 100% 200%;
+  animation: match-lava-vein 5.5s linear infinite;
+  box-shadow:
+    0 0 6px rgb(249 115 22 / 0.55),
+    0 0 14px rgb(239 68 68 / 0.28);
+}
+
+.match-lava::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3.25rem;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    rgb(249 115 22 / 0.16) 0%,
+    rgb(239 68 68 / 0.08) 28%,
+    rgb(251 191 36 / 0.04) 55%,
+    transparent 100%
+  );
+  animation: match-lava-glow 4.2s ease-in-out infinite;
+}
+
+@media (prefers-color-scheme: dark) {
+  .match-lava::before {
+    box-shadow:
+      0 0 8px rgb(251 146 60 / 0.65),
+      0 0 18px rgb(239 68 68 / 0.35);
+  }
+
+  .match-lava::after {
+    background: linear-gradient(
+      90deg,
+      rgb(249 115 22 / 0.22) 0%,
+      rgb(239 68 68 / 0.12) 30%,
+      rgb(251 191 36 / 0.05) 58%,
+      transparent 100%
+    );
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .new-season-shimmer::after {
     animation: none;
@@ -101,6 +184,11 @@ body {
 
   .welcome-card,
   .welcome-ball {
+    animation: none;
+  }
+
+  .match-lava::before,
+  .match-lava::after {
     animation: none;
   }
 }

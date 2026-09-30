@@ -1,8 +1,16 @@
 export const GOOGLE_CALENDAR_EMAIL = 'lau@dikudunkers.dk';
 export const GOOGLE_CALENDAR_ICS_URL = `https://calendar.google.com/calendar/ical/${encodeURIComponent(GOOGLE_CALENDAR_EMAIL)}/public/basic.ics`;
-export const GOOGLE_CALENDAR_EMBED_SRC = Buffer.from(GOOGLE_CALENDAR_EMAIL).toString('base64');
-export const GOOGLE_CALENDAR_PUBLIC_URL = `https://calendar.google.com/calendar/embed?src=${GOOGLE_CALENDAR_EMBED_SRC}&ctz=Europe%2FCopenhagen&hl=da`;
+
+export const GOOGLE_MATCHES_CALENDAR_ID =
+  'fefddcd32a28cff7dc521041d3b3ee4ec5a4074defa94be50aa792979a57aebf@group.calendar.google.com';
+export const GOOGLE_MATCHES_ICS_URL = `https://calendar.google.com/calendar/ical/${encodeURIComponent(GOOGLE_MATCHES_CALENDAR_ID)}/public/basic.ics`;
+
+export const GOOGLE_CALENDAR_PUBLIC_URL =
+  `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(GOOGLE_CALENDAR_EMAIL)}&src=${encodeURIComponent(GOOGLE_MATCHES_CALENDAR_ID)}&ctz=Europe%2FCopenhagen&hl=da`;
+
 export const MAX_UPCOMING_EVENTS = 4;
+/** Per-feed parse ceiling before the merged list is capped. */
+const PER_FEED_EVENT_LIMIT = 80;
 
 const COPENHAGEN = 'Europe/Copenhagen';
 const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
@@ -16,15 +24,33 @@ const ICS_WEEKDAY: Record<string, (typeof WEEKDAY_CODES)[number]> = {
   Sat: 'SA',
 };
 
+export type CalendarEventKind = 'training' | 'match';
+
 export type CalendarEvent = {
   startsAt: string;
   daysUntil: number;
   whenLabel: string;
   title: string;
+  kind: CalendarEventKind;
   location?: string;
 };
 
-export type NextTraining = Omit<CalendarEvent, 'title'>;
+export type NextEvent = CalendarEvent;
+export type NextTraining = NextEvent;
+
+/** Pull opponent from titles like "Kamp vs Nørrebro", "vs Rødovre", or "Kamp mod Amager". */
+export function matchOpponentFromTitle(title: string): string | null {
+  const match = title.match(/\b(?:vs\.?|imod|mod)\s+(.+)$/i);
+  if (!match) return null;
+  const opponent = match[1].trim();
+  return opponent.length > 0 ? opponent : null;
+}
+
+export function nextEventHeadline(event: Pick<CalendarEvent, 'kind' | 'title'>): string {
+  if (event.kind !== 'match') return 'Næste træning';
+  const opponent = matchOpponentFromTitle(event.title);
+  return opponent ? `Næste kamp mod ${opponent}` : 'Næste kamp';
+}
 
 type ParsedEvent = {
   start: Date;
@@ -272,39 +298,64 @@ function parseIcsEvents(ics: string): ParsedEvent[] {
   return events.flatMap(expandEvent);
 }
 
-function toCalendarEvent(event: ParsedEvent, now: Date): CalendarEvent {
+function toCalendarEvent(event: ParsedEvent, now: Date, kind: CalendarEventKind): CalendarEvent {
   return {
     startsAt: event.start.toISOString(),
     daysUntil: Math.max(0, calendarDaysUntil(event.start, now)),
     whenLabel: formatWhenLabel(event.start),
     title: event.title,
+    kind,
     location: event.location,
   };
 }
 
-export function upcomingEventsFromIcs(ics: string, now = new Date(), limit = MAX_UPCOMING_EVENTS): CalendarEvent[] {
+export function upcomingEventsFromIcs(
+  ics: string,
+  now = new Date(),
+  limit = MAX_UPCOMING_EVENTS,
+  kind: CalendarEventKind = 'training',
+): CalendarEvent[] {
   return parseIcsEvents(ics)
     .filter((event) => event.end.getTime() >= now.getTime())
     .sort((a, b) => a.start.getTime() - b.start.getTime())
     .slice(0, limit)
-    .map((event) => toCalendarEvent(event, now));
+    .map((event) => toCalendarEvent(event, now, kind));
 }
 
-export async function getUpcomingEvents(limit = MAX_UPCOMING_EVENTS): Promise<CalendarEvent[]> {
+export function mergeUpcomingEvents(feeds: CalendarEvent[][], limit = MAX_UPCOMING_EVENTS): CalendarEvent[] {
+  return feeds
+    .flat()
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
+    .slice(0, limit);
+}
+
+async function fetchIcsFeed(url: string, kind: CalendarEventKind, now: Date): Promise<CalendarEvent[]> {
   try {
-    const response = await fetch(GOOGLE_CALENDAR_ICS_URL, {
+    const response = await fetch(url, {
       next: { revalidate: 300 },
       signal: AbortSignal.timeout(4000),
     });
-    if (!response.ok) return [];
-    return upcomingEventsFromIcs(await response.text(), new Date(), limit);
+    if (!response.ok) {
+      console.error(`Fejl ved hentning af ${kind}-kalender: HTTP ${response.status}`);
+      return [];
+    }
+    return upcomingEventsFromIcs(await response.text(), now, PER_FEED_EVENT_LIMIT, kind);
   } catch (error) {
-    console.error('Fejl ved hentning af kalender:', error);
+    console.error(`Fejl ved hentning af ${kind}-kalender:`, error);
     return [];
   }
 }
 
-export async function getNextTraining(): Promise<NextTraining | null> {
+export async function getUpcomingEvents(limit = MAX_UPCOMING_EVENTS): Promise<CalendarEvent[]> {
+  const now = new Date();
+  const [training, matches] = await Promise.all([
+    fetchIcsFeed(GOOGLE_CALENDAR_ICS_URL, 'training', now),
+    fetchIcsFeed(GOOGLE_MATCHES_ICS_URL, 'match', now),
+  ]);
+  return mergeUpcomingEvents([training, matches], limit);
+}
+
+export async function getNextTraining(): Promise<NextEvent | null> {
   const [next] = await getUpcomingEvents(1);
   return next ?? null;
 }
