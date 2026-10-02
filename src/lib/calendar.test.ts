@@ -5,7 +5,18 @@ import {
   mergeUpcomingEvents,
   nextEventHeadline,
   upcomingEventsFromIcs,
+  type CalendarEvent,
 } from './calendar.ts';
+
+function event(
+  partial: Pick<CalendarEvent, 'startsAt' | 'whenLabel' | 'title' | 'kind'> &
+    Partial<CalendarEvent>,
+): CalendarEvent {
+  return {
+    daysUntil: 0,
+    ...partial,
+  };
+}
 
 const sundaySeries = `BEGIN:VCALENDAR
 BEGIN:VEVENT
@@ -166,6 +177,120 @@ describe('mergeUpcomingEvents', () => {
     const merged = mergeUpcomingEvents([[], matches], 4);
     assert.equal(merged.length, 3);
     assert.ok(merged.every((event) => event.kind === 'match'));
+  });
+
+  it('hides trainings within 15 minutes of a match at the same location', () => {
+    const training = [
+      event({
+        startsAt: '2026-10-11T13:00:00.000Z', // 15.00 Copenhagen (CEST)
+        whenLabel: 'søndag 11. okt. · 15.00',
+        title: 'Træning',
+        kind: 'training',
+        location: 'DGI-Byen',
+      }),
+      event({
+        startsAt: '2026-10-12T18:00:00.000Z',
+        whenLabel: 'mandag 12. okt. · 20.00',
+        title: 'Træning',
+        kind: 'training',
+        location: 'DGI-Byen',
+      }),
+    ];
+    const matches = [
+      event({
+        startsAt: '2026-10-11T13:15:00.000Z', // 15.15 Copenhagen
+        whenLabel: 'søndag 11. okt. · 15.15',
+        title: 'Kamp vs Rødovre',
+        kind: 'match',
+        location: 'dgi-byen',
+      }),
+    ];
+
+    const merged = mergeUpcomingEvents([training, matches], 4);
+
+    assert.deepEqual(
+      merged.map((item) => ({ when: item.whenLabel, kind: item.kind })),
+      [
+        { when: 'søndag 11. okt. · 15.15', kind: 'match' },
+        { when: 'mandag 12. okt. · 20.00', kind: 'training' },
+      ],
+    );
+  });
+
+  it('keeps nearby trainings at a different location', () => {
+    const training = [
+      event({
+        startsAt: '2026-10-11T13:00:00.000Z',
+        whenLabel: 'søndag 11. okt. · 15.00',
+        title: 'Træning',
+        kind: 'training',
+        location: 'Islands Brygge',
+      }),
+    ];
+    const matches = [
+      event({
+        startsAt: '2026-10-11T13:15:00.000Z',
+        whenLabel: 'søndag 11. okt. · 15.15',
+        title: 'Kamp vs Rødovre',
+        kind: 'match',
+        location: 'DGI-Byen',
+      }),
+    ];
+
+    const merged = mergeUpcomingEvents([training, matches], 4);
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0].kind, 'training');
+    assert.equal(merged[1].kind, 'match');
+  });
+
+  it('keeps nearby trainings when location is missing', () => {
+    const training = [
+      event({
+        startsAt: '2026-10-11T13:00:00.000Z',
+        whenLabel: 'søndag 11. okt. · 15.00',
+        title: 'Træning',
+        kind: 'training',
+      }),
+    ];
+    const matches = [
+      event({
+        startsAt: '2026-10-11T13:15:00.000Z',
+        whenLabel: 'søndag 11. okt. · 15.15',
+        title: 'Kamp vs Rødovre',
+        kind: 'match',
+        location: 'DGI-Byen',
+      }),
+    ];
+
+    const merged = mergeUpcomingEvents([training, matches], 4);
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0].kind, 'training');
+  });
+
+  it('keeps trainings outside the 15-minute match window', () => {
+    const training = [
+      event({
+        startsAt: '2026-10-11T12:44:00.000Z', // 16 minutes before tip-off
+        whenLabel: 'søndag 11. okt. · 14.44',
+        title: 'Træning',
+        kind: 'training',
+        location: 'DGI-Byen',
+      }),
+    ];
+    const matches = [
+      event({
+        startsAt: '2026-10-11T13:00:00.000Z',
+        whenLabel: 'søndag 11. okt. · 15.00',
+        title: 'Kamp vs Amager',
+        kind: 'match',
+        location: 'DGI-Byen',
+      }),
+    ];
+
+    const merged = mergeUpcomingEvents([training, matches], 4);
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0].kind, 'training');
+    assert.equal(merged[1].kind, 'match');
   });
 });
 

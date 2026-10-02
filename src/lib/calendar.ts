@@ -11,6 +11,8 @@ export const GOOGLE_CALENDAR_PUBLIC_URL =
 export const MAX_UPCOMING_EVENTS = 4;
 /** Per-feed parse ceiling before the merged list is capped. */
 const PER_FEED_EVENT_LIMIT = 80;
+/** Hide a training when a match starts within this window (hall booking vs tip-off). */
+export const MATCH_TRAINING_OVERLAP_MS = 15 * 60 * 1000;
 
 const COPENHAGEN = 'Europe/Copenhagen';
 const WEEKDAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
@@ -322,10 +324,36 @@ export function upcomingEventsFromIcs(
     .map((event) => toCalendarEvent(event, now, kind));
 }
 
+function normalizeLocation(location?: string): string | null {
+  const normalized = location?.trim().toLowerCase();
+  return normalized ? normalized : null;
+}
+
+function trainingOverlapsMatch(training: CalendarEvent, match: CalendarEvent): boolean {
+  const trainingAt = new Date(training.startsAt).getTime();
+  const matchAt = new Date(match.startsAt).getTime();
+  if (Math.abs(matchAt - trainingAt) > MATCH_TRAINING_OVERLAP_MS) return false;
+
+  const trainingLocation = normalizeLocation(training.location);
+  const matchLocation = normalizeLocation(match.location);
+  // Missing location → keep the training (don't over-hide).
+  if (!trainingLocation || !matchLocation) return false;
+
+  return trainingLocation === matchLocation;
+}
+
 export function mergeUpcomingEvents(feeds: CalendarEvent[][], limit = MAX_UPCOMING_EVENTS): CalendarEvent[] {
-  return feeds
+  const sorted = feeds
     .flat()
-    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+
+  const matches = sorted.filter((event) => event.kind === 'match');
+
+  return sorted
+    .filter((event) => {
+      if (event.kind !== 'training') return true;
+      return !matches.some((match) => trainingOverlapsMatch(event, match));
+    })
     .slice(0, limit);
 }
 
