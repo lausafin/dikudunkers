@@ -1,4 +1,5 @@
 import { Outfit } from 'next/font/google';
+import { getClubSeason } from '@/lib/season';
 
 const outfit = Outfit({ subsets: ['latin'] });
 
@@ -46,11 +47,14 @@ function BasketballMark() {
 
 export default function NewSeasonBanner({
   accent,
-  label = 'NY SÆSON',
+  label,
 }: {
   accent: Accent;
   label?: string;
 }) {
+  const season = getClubSeason();
+  const text = label ?? season.label;
+  const shine = label ? true : season.shine;
   const tone = accents[accent];
 
   return (
@@ -58,7 +62,7 @@ export default function NewSeasonBanner({
       className={`relative isolate overflow-hidden bg-gradient-to-r text-white ${tone.gradient}`}
     >
       <div className={`pointer-events-none absolute -left-6 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full blur-2xl ${tone.glow}`} />
-      <div className="new-season-shimmer" aria-hidden />
+      {shine ? <div className="new-season-shimmer" aria-hidden /> : null}
 
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full text-white/20"
@@ -80,11 +84,11 @@ export default function NewSeasonBanner({
         <p
           className={`${outfit.className} min-w-0 flex-1 text-[13px] font-extrabold tracking-[0.28em] drop-shadow-sm`}
         >
-          {label}
+          {text}
         </p>
 
         <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.18em] text-white/95">
-          26/27
+          {season.years}
         </span>
       </div>
     </div>

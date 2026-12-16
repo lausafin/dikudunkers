@@ -1,4 +1,5 @@
 import { Outfit } from 'next/font/google';
+import { getClubSeason } from '@/lib/season';
 
 const outfit = Outfit({ subsets: ['latin'] });
 
@@ -25,7 +26,7 @@ export default function BoardSection() {
         <span className="mx-1.5 text-gray-300 dark:text-gray-600" aria-hidden>
           ·
         </span>
-        <span className="tracking-[0.14em]">26/27</span>
+        <span className="tracking-[0.14em]">{getClubSeason().years}</span>
       </h2>
 
       <div className="overflow-x-auto px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

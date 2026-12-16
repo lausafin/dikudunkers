@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { Outfit } from 'next/font/google';
+import { getClubSeason } from '@/lib/season';
 
 const outfit = Outfit({ subsets: ['latin'] });
 
@@ -19,7 +20,7 @@ export default function JerseySection() {
         <p
           className={`${outfit.className} mb-3 mt-2 text-xs font-semibold tracking-[0.28em] text-amber-700/70 dark:text-amber-200/70`}
         >
-          Sæson 26/27
+          Sæson {getClubSeason().years}
         </p>
       </div>
 
